@@ -15,6 +15,8 @@
 
 - 最新便携版 v1.3.0：[Pal7-Mod-Manager-1.3.0-portable.zip](https://github.com/KTBOY/pla7-mod/releases/download/v1.3.0/Pal7-Mod-Manager-1.3.0-portable.zip)
   解压后运行 `仙剑七MOD阁.exe` 即可，无需安装。
+- 夸克网盘（新版本 + MOD 整合包）：[https://pan.quark.cn/s/5918c74aa5ae](https://pan.quark.cn/s/5918c74aa5ae)
+  应用内侧栏「更新」一键直达该页。
 - 历史版本：[Releases](https://github.com/KTBOY/pla7-mod/releases)
 
 > 便携包约 152MB，超过 git 单文件 100MB 限制，故以 Release 附件分发；仓库内为完整源码。
@@ -41,5 +43,5 @@
 
 ## 说明
 
-- 仓库只包含工具源码，不含任何 MOD 文件（MOD 版权归原作者）。
+- 仓库包含工具源码与内置皮肤（`app/皮肤`，MOD 版权归原作者）。
 - 二次开发：将 `app/` 放入 Electron 运行时的 `resources/app` 即可启动（便携包内即此结构）。
