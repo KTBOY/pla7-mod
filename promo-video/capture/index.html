@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; img-src 'self' data:; style-src 'self' 'unsafe-inline'" />
+<title>仙剑七 · MOD 阁</title>
+<link rel="stylesheet" href="/app/renderer/style.css" />
+</head>
+<body>
+<div id="app" v-cloak @contextmenu.prevent>
+
+  <!-- 标题栏 -->
+  <header class="titlebar">
+    <span class="brand-diamond"></span>
+    <span class="tt">
+      <b>仙剑奇侠传七 · MOD 阁</b>
+      <i>PAL7 MOD ARCHIVE</i>
+    </span>
+    <div class="titlebar-btns">
+      <button class="tb-btn" @click="winMin" aria-label="最小化">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+      </button>
+      <button class="tb-btn tb-close" @click="winClose" aria-label="关闭">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="layout" v-if="cfg">
+    <!-- 侧栏 -->
+    <aside class="sidebar">
+      <nav class="nav">
+        <button v-for="key in gameKeys" :key="key"
+                class="nav-item" :class="{active: tab===key}"
+                @click="tab = key">
+          <span class="nav-ico" v-html="tabIcon(key)"></span>
+          <span class="nav-txt"><b>{{ cfg.games[key].name }}</b><i>{{ key === 'main' ? 'MAIN GAME' : 'DLC' }}</i></span>
+          <em class="nav-badge" v-if="scanData">{{ countInstalled(key) }}</em>
+        </button>
+        <div class="nav-divider"></div>
+        <button class="nav-item" :class="{active: tab==='settings'}" @click="tab='settings'">
+          <span class="nav-ico" v-html="tabIcon('settings')"></span>
+          <span class="nav-txt"><b>设置</b><i>CONFIG</i></span>
+        </button>
+        <button class="nav-item" @click="openUpdate()">
+          <span class="nav-ico" v-html="tabIcon('update')"></span>
+          <span class="nav-txt"><b>更新</b><i>UPDATE</i></span>
+        </button>
+      </nav>
+
+      <div class="side-stats" v-if="scanData">
+        <div class="stat">
+          <span class="readout sm">{{ totalLibrary }}</span>
+          <span class="stat-lb">库藏总量<i>ARCHIVE</i></span>
+        </div>
+        <div class="stat">
+          <span class="readout sm">{{ totalInstalled }}</span>
+          <span class="stat-lb"><s></s>生效中<i>ACTIVE</i></span>
+        </div>
+      </div>
+
+      <div class="sidebar-foot">
+        <button class="btn donate-entry" @click="openDonate()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"/></svg>
+          打赏
+        </button>
+        <button class="author-entry" @click="openAuthor()" title="https://ktboy.github.io/sh-design/guide/about">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
+          <span class="ae-txt"><b>作者主页</b><i>KTBOY.GITHUB.IO</i></span>
+        </button>
+        <div class="foot-slogan">
+          <span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          剑起云海 · 随心换装
+          <span class="dots mirror"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 主区 -->
+    <main class="main">
+      <!-- 页头 -->
+      <div class="toolbar" v-if="tab !== 'settings'">
+        <div class="page-head">
+          <h1 class="page-title">{{ cfg.games[tab].name }}</h1>
+          <div class="page-sub">{{ tab === 'main' ? 'PAL7 · MAIN GAME' : 'PAL7 · DLC EXPANSION' }}</div>
+          <div class="page-state" v-if="scanData && scanData.games[tab].dirExists">
+            <s></s>{{ countInstalled(tab) }} 个 MOD 生效中 · 库藏 {{ libraryList(tab).length }} 个
+          </div>
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn btn-gold" @click="launch(tab)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l13 8-13 8V4Z"/></svg>
+            启动游戏
+          </button>
+          <button class="btn" @click="openImport()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+            导入 MOD
+          </button>
+          <button class="btn" @click="openPath(cfg.games[tab].paksDir)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/></svg>
+            打开游戏目录
+          </button>
+          <button class="btn" :class="{ 'is-loading': loading }" :aria-busy="loading" @click="refresh()">
+            <svg :class="{spin: loading}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            刷新
+          </button>
+        </div>
+      </div>
+
+      <!-- MOD 管理 -->
+      <div class="scroll" v-if="tab !== 'settings' && scanData && cfg">
+        <p class="dir-warn" v-if="!scanData.games[tab].dirExists">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <span v-if="scanData.games[tab].paksDir">未找到该游戏目录：{{ scanData.games[tab].paksDir }}，请到「设置」中修正路径。</span>
+          <span v-else>未检测到{{ tab === 'dlc' ? ' DLC' : '游戏' }}：请先安装，再到「设置」点「自动检测游戏」，或手动选择游戏根目录。</span>
+        </p>
+        <div class="dir-tip">
+          <div class="tip-head"><span class="mk"></span><span class="zh">指引</span><span class="en">GUIDE</span></div>
+          MOD 库在软件目录的「皮肤」文件夹，把下载的 MOD（.pak，附同名 .sig / 预览图更佳）丢进去后点「刷新」；
+          或点「导入 MOD」选择文件夹或 .pak 文件批量入库（按内容自动去重、自动补预览图）。
+          <b>不同槽位的 MOD 可同时生效</b>（如角色服装 + 武器外观）；启用同槽位 MOD（同一角色换装）会自动替换旧的。女1/女2/男1/男2 与拼音名（yqs 等）自动归入对应角色槽位（女1=月清疏、女2=白茉晴、男1=修吾、男2=桑游）。
+          <span v-if="otherOn">去裙/果体等功能性 MOD 自动归入<b>「其他」</b>，启用时按作者约定装进 <b>~mods\Mods</b>；与同角色服装互斥，和武器可共存。</span>
+        </div>
+
+        <section class="section">
+          <h2 class="section-title">
+            <span class="mk live"></span><span class="zh">当前生效</span>
+            <small>可多开 · 同槽位自动替换 · <b>切换后需重启游戏生效</b></small>
+            <span class="ln"></span><span class="en">ACTIVE LOADOUT</span>
+            <button class="btn btn-sm" v-if="installedList(tab).length" @click="uninstallAll(tab)">全部停用</button>
+          </h2>
+          <div class="grid" v-if="installedList(tab).length">
+            <mod-card v-for="(m, i) in installedList(tab)" :key="m.id"
+              :mod="m" installed :style="{ '--i': Math.min(i, 10) }"
+              @uninstall="uninstall(m); closeZoom()" @del="del(m); closeZoom()" @preview="setPreview(m); closeZoom()" @zoom="openZoom(m)" />
+          </div>
+          <p class="empty" v-else>
+            <span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            当前没有生效的 MOD —— 从下方 MOD 库中点「启用」。
+            <span class="dots mirror"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          </p>
+        </section>
+
+        <section class="section">
+          <h2 class="section-title">
+            <span class="mk"></span><span class="zh">MOD 库</span>
+            <small>共 {{ libraryList(tab).length }} 个</small>
+            <span class="ln"></span><span class="en">MOD ARCHIVE</span>
+          </h2>
+          <div class="seg" :style="{ '--i': filterIndex }">
+            <span class="pill"></span>
+            <button v-for="c in filterTabs" :key="c"
+              :class="{active: filter===c}" @click="filter=c">{{ c }}</button>
+          </div>
+          <div class="grid" v-if="filteredLibrary(tab).length">
+            <mod-card v-for="(m, i) in filteredLibrary(tab)" :key="m.id"
+              :mod="m" :style="{ '--i': Math.min(i, 10) }"
+              @install="install(m, tab); closeZoom()" @del="del(m); closeZoom()" @preview="setPreview(m); closeZoom()" @zoom="openZoom(m)" />
+          </div>
+          <p class="empty" v-else>
+            <span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            这个分类下没有 MOD。
+            <span class="dots mirror"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          </p>
+        </section>
+      </div>
+
+      <!-- 设置 -->
+      <div class="scroll" v-if="tab === 'settings'">
+        <div class="settings">
+          <section class="card set-card">
+            <i class="cn"></i><i class="cn"></i><i class="cn"></i><i class="cn"></i>
+            <div class="card-head"><span class="mk"></span><span class="zh">路径设置</span><span class="ln"></span><span class="en">PATH CONFIG</span></div>
+            <div class="dir-tip">
+              一般无需手动填写：软件会自动查找游戏（优先从软件所在位置向上找，其次扫描常见安装位置）。
+              检测不到时，点「选择游戏根目录」选中<b>包含 Pal7 文件夹的那一层</b>即可自动填好全部路径。
+            </div>
+            <div class="set-actions">
+              <button class="btn btn-gold" @click="autoDetect()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                自动检测游戏
+              </button>
+              <button class="btn" @click="pickRoot()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/></svg>
+                选择游戏根目录…
+              </button>
+            </div>
+            <label class="field" v-for="key in gameKeys" :key="key">
+              <span>{{ cfg.games[key].name }} Paks 目录</span>
+              <input v-model="cfg.games[key].paksDir" spellcheck="false" />
+            </label>
+            <label class="field" v-for="key in gameKeys" :key="key + '-exe'">
+              <span>{{ cfg.games[key].name }} 启动程序 (.exe)</span>
+              <input v-model="cfg.games[key].exe" spellcheck="false" />
+            </label>
+            <label class="field">
+              <span>MOD 库目录</span>
+              <input v-model="cfg.libraryDir" spellcheck="false" />
+            </label>
+            <p class="hint">提示：MOD 库默认在软件目录的「皮肤」文件夹，把 MOD 放进去后刷新即可。启用 MOD 会把 .pak 和 .sig 一起复制到游戏的 <b>~mods</b> 文件夹，缺 .sig 时自动用游戏自带签名补一个；停用则移回 MOD 库。<b>不同槽位的 MOD 可同时生效</b>（角色服装 + 武器外观等）；启用同槽位 MOD（同一角色换装）会自动停用旧的；女1=月清疏、女2=白茉晴、男1=修吾、男2=桑游，拼音名同样归入对应角色。换 MOD 后需重启游戏生效。</p>
+          </section>
+
+          <section class="card set-card">
+            <i class="cn"></i><i class="cn"></i><i class="cn"></i><i class="cn"></i>
+            <div class="card-head"><span class="mk"></span><span class="zh">其他功能（隐私）</span><span class="ln"></span><span class="en">RESTRICTED</span></div>
+            <div class="set-actions" style="margin:16px 0 0">
+              <button class="btn btn-gold" v-if="!otherOn" @click="openUnlock()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                开启其他功能…
+              </button>
+              <button class="btn" v-else @click="lockOther()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+                隐藏其他功能
+              </button>
+              <span class="hint" style="margin:0">{{ otherOn ? '当前：已开启' : '当前：已隐藏' }}</span>
+            </div>
+          </section>
+
+          <section class="card set-card">
+            <i class="cn"></i><i class="cn"></i><i class="cn"></i><i class="cn"></i>
+            <div class="card-head"><span class="mk"></span><span class="zh">更新与支持</span><span class="ln"></span><span class="en">UPDATE &amp; SUPPORT</span></div>
+            <p class="hint">更新入口在侧栏「更新」，一键直达夸克网盘整合包页；「打赏」在侧栏底部，二维码放在 renderer/assets/donate-qr.png。</p>
+            <div class="set-actions" style="margin:16px 0 0">
+              <button class="btn btn-gold" @click="saveSettings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                保存设置
+              </button>
+              <button class="btn" @click="tab='main'">返回</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 大图预览 -->
+  <transition name="lb">
+  <div class="lightbox" v-if="zoomMod" @click.self="closeZoom()">
+    <div class="lb-toolbar">
+      <button class="obtn" v-if="scanData && scanData.games[tab].installed.some(m => m.hash === zoomMod.hash)"
+              @click="uninstall(zoomMod); closeZoom()">停用</button>
+      <button class="obtn obtn-gold" v-else @click="install(zoomMod, tab); closeZoom()">启用</button>
+      <button class="obtn obtn-danger" @click="del(zoomMod); closeZoom()">删除</button>
+      <button class="obtn" @click="setPreview(zoomMod); closeZoom()">设预览图</button>
+      <button class="obtn" title="用游戏自带签名重签（mod 拒载/不生效时用）" @click="resign(zoomMod)">重签</button>
+      <button class="obtn" @click="closeZoom()">关闭</button>
+    </div>
+    <div class="lb-frame">
+      <i class="cn"></i><i class="cn"></i><i class="cn"></i><i class="cn"></i>
+      <img class="lb-img" v-if="zoomUrl" :src="zoomUrl" @click="closeZoom()" />
+      <div class="lb-ph" v-else>该 MOD 没有预览图</div>
+    </div>
+    <div class="lb-caption">{{ zoomMod.name }} · {{ zoomMod.category }}{{ zoomMod.role ? ' · ' + zoomMod.role : '' }} · {{ zoomMod.sizeMB }} MB</div>
+  </div>
+  </transition>
+
+  <!-- 更新弹窗 -->
+  <transition name="modal">
+  <div class="modal-mask" v-if="updateOpen" @click.self="updateOpen=false">
+    <div class="modal-panel">
+      <i class="cn"></i><i class="cn"></i><i class="cn"></i><i class="cn"></i>
+      <h3 class="modal-title"><span class="mk"></span>检查更新<span class="ln"></span><span class="en">UPDATE</span></h3>
+      <div class="ver-row">
+        <span class="ver-lb">当前版本<i>CURRENT VERSION</i></span>
+        <span class="readout">v{{ extras.version }}</span>
+      </div>
+      <template v-if="extras.updateUrl">
+        <p class="modal-line">新版本与 MOD 整合包发布在夸克网盘：</p>
+        <div class="modal-actions">
+          <button class="btn btn-gold" @click="openUpdateUrl()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10Z"/></svg>
+            打开夸克网盘
+          </button>
+        </div>
+      </template>
+      <p class="modal-hint" v-else>更新链接待配置：请编辑软件目录下的 config.json（updateUrl 字段）。</p>
+      <div class="modal-actions"><button class="btn" @click="updateOpen=false">关闭</button></div>
+    </div>
+  </div>
+  </transition>
+
+  <!-- 打赏弹窗 -->
+  <transition name="modal">
+  <div class="modal-mask" v-if="donateOpen" @click.self="donateOpen=false">
+    <div class="modal-panel">
+      <i class="cn"></i><i class="cn"></i><i class="cn"></i><i class="cn"></i>
+      <h3 class="modal-title"><span class="mk"></span>打赏支持<span class="ln"></span><span class="en">SUPPORT</span></h3>
+      <div class="donate-qr-frame" :class="{empty: !extras.donateQr}">
+        <img v-if="extras.donateQr" :src="extras.donateQr" alt="打赏二维码" />
+      </div>
+      <p class="modal-hint" v-if="!extras.donateQr">二维码待放置：把图片存为 renderer/assets/donate-qr.png 后重新打开本窗口即可。</p>
+      <p class="modal-line donate-thanks" v-else>扫码请作者喝杯茶，感谢支持！</p>
+      <div class="modal-actions"><button class="btn" @click="donateOpen=false">关闭</button></div>
+    </div>
+  </div>
+  </transition>
+
+  <!-- 开启其他功能密码弹窗 -->
+  <transition name="modal">
+  <div class="modal-mask" v-if="pwdOpen" @click.self="pwdOpen=false">
+    <div class="modal-panel">
+      <i class="cn"></i><i class="cn"></i><i class="cn"></i><i class="cn"></i>
+      <h3 class="modal-title"><span class="mk"></span>开启其他功能<span class="ln"></span><span class="en">RESTRICTED</span></h3>
+      <p class="modal-line">「其他」为受限功能，请输入密码开启：</p>
+      <label class="field">
+        <span>密码</span>
+        <input type="password" v-model="pwdInput" @keyup.enter="confirmUnlock()" spellcheck="false" autocomplete="off" />
+      </label>
+      <p class="modal-hint" v-if="pwdErr" style="color:var(--danger)">{{ pwdErr }}</p>
+      <div class="modal-actions">
+        <button class="btn btn-gold" @click="confirmUnlock()">确认开启</button>
+        <button class="btn" @click="pwdOpen=false">取消</button>
+      </div>
+    </div>
+  </div>
+  </transition>
+
+  <!-- 导入 MOD 引导弹窗 -->
+  <transition name="modal">
+  <div class="modal-mask" v-if="importOpen" @click.self="importOpen=false">
+    <div class="modal-panel">
+      <i class="cn"></i><i class="cn"></i><i class="cn"></i><i class="cn"></i>
+      <h3 class="modal-title"><span class="mk"></span>导入 MOD<span class="ln"></span><span class="en">IMPORT</span></h3>
+      <p class="modal-line">支持以下格式（.sig / 预览图 / .txt 与 .pak 同名放一起）：</p>
+      <ul class="import-fmts">
+        <li><b>.pak</b><span>MOD 本体，必需。文件夹导入会递归查找；也可多选 .pak 文件。</span></li>
+        <li><b>.sig</b><span>签名，可选；缺失时启用会自动用游戏签名补齐。</span></li>
+        <li><b>预览图</b><span>可选：jpg / png / webp / bmp，任意文件名，自动归一为 pak 同名。</span></li>
+        <li><b>.txt</b><span>说明，可选；首行显示在卡片上（如「光腿」）。</span></li>
+      </ul>
+      <p class="modal-hint">按内容自动去重：重复的只合并预览 / 签名 / 说明；自动归类服装 / 武器 / 其他。压缩包（zip / rar 等）请先解压再导入。</p>
+      <div class="import-result" v-if="importResult">
+        新增 {{ importResult.added }} · 合并 {{ importResult.merged }}<span v-if="importResult.errors.length"> · 失败 {{ importResult.errors.length }}</span>
+        <div class="import-err" v-for="e in importResult.errors" :key="e">{{ e }}</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-gold" :disabled="importBusy" @click="runImport('folder')">选择文件夹…</button>
+        <button class="btn" :disabled="importBusy" @click="runImport('files')">选择 .pak 文件…</button>
+        <button class="btn" @click="importOpen=false">关闭</button>
+      </div>
+    </div>
+  </div>
+  </transition>
+
+  <!-- Toast -->
+  <transition name="toast">
+    <div class="toast" :class="toast.type" v-if="toast.show">{{ toast.text }}</div>
+  </transition>
+</div>
+
+<script src="/app/renderer/vendor/vue.global.prod.js"></script>
+<script src="stub-data.js"></script>
+<script src="stub.js"></script>
+<script src="/app/renderer/app.js"></script>
+</body>
+</html>
