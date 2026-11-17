@@ -17,8 +17,19 @@ window.api = {
   openExternal: async () => ({ok: true}),
   importFolder: async () => ({ok: false, msg: 'capture stub'}),
   importMods: async () => ({ok: false, msg: 'capture stub'}),
-  install: async () => ({ok: true, name: '', disabled: 0}),
-  uninstall: async () => ({ok: true, name: ''}),
+  install: async ({mod, gameKey}) => {
+    const g = window.__DATA.scan.games[gameKey];
+    const i = g.library.findIndex((m) => m.hash === mod.hash);
+    if (i >= 0) g.installed.push(g.library.splice(i, 1)[0]);
+    return {ok: true, name: mod.name, disabled: 0};
+  },
+  uninstall: async ({mod}) => {
+    for (const g of Object.values(window.__DATA.scan.games)) {
+      const i = g.installed.findIndex((m) => m.hash === mod.hash);
+      if (i >= 0) g.library.push(g.installed.splice(i, 1)[0]);
+    }
+    return {ok: true, name: mod.name};
+  },
   deleteMod: async () => ({ok: true}),
   setPreview: async () => ({ok: true}),
   launchGame: async () => ({ok: true}),
