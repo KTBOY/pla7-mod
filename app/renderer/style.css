@@ -335,6 +335,8 @@ body {
   gap: 16px;
   padding: 4px 4px 12px; margin: -4px -4px -12px;
 }
+.grid-item { min-width: 0; }
+.grid-item > .card { height: 100%; }
 
 /* ===== MOD 卡片：发丝描边 + 四角角标 ===== */
 .card {
@@ -499,6 +501,7 @@ body {
 .lb-frame > .cn:nth-of-type(4) { right: -1px; bottom: -1px; border-bottom: 1.5px solid; border-right: 1.5px solid; }
 .lb-img {
   display: block;
+  width: auto; height: auto;
   max-width: calc(86vw - 18px); max-height: calc(78vh - 18px);
   object-fit: contain;
   cursor: zoom-out;
@@ -678,12 +681,14 @@ body {
 @keyframes hud-rot { to { transform: rotate(360deg); } }
 .btn svg.spin { animation: hud-rot .9s linear infinite; transform-origin: 50% 50%; }
 
-/* 卡片入场：按索引错峰上浮，切换页签/筛选时成组浮现 */
-@keyframes card-in { from { opacity: 0; transform: translateY(10px); } }
-.grid .card {
-  animation: card-in .34s var(--ease) backwards;
-  animation-delay: calc(var(--i, 0) * 45ms);
+/* 外层负责网格重排，内层卡片保留自己的悬停反馈。 */
+.cards-move:not(.cards-leave-active) { transition: transform .32s var(--ease); }
+.cards-enter-active {
+  transition: opacity .28s var(--ease), translate .32s var(--ease);
+  transition-delay: calc(var(--i, 0) * 24ms);
 }
+.cards-enter-from { opacity: 0; translate: 0 14px; }
+.cards-leave-active { display: none; }
 /* 启用/停用切换：新按钮节点轻浮现；生效徽标滑入；卡片边框一次性提亮脉冲 */
 @keyframes btn-in { from { opacity: 0; transform: translateY(3px); } }
 .card .actions .obtn { animation: btn-in .22s var(--ease); }
@@ -702,13 +707,12 @@ body {
 @keyframes nav-bar { from { transform: scaleY(0); } }
 .nav-item.active::before { animation: nav-bar .25s var(--ease); transform-origin: top; }
 
-/* 大图预览：遮罩淡入 + 画框缩放落位 */
-.lb-enter-active, .lb-leave-active { transition: opacity .22s var(--ease); }
-.lb-enter-active .lb-frame { transition: transform .28s var(--ease), opacity .28s var(--ease); }
-.lb-leave-active .lb-frame { transition: transform .16s var(--ease), opacity .16s var(--ease); }
+/* 遮罩淡入淡出，画框由卡片位置驱动。 */
+.lb-enter-active { transition: opacity .32s var(--ease); }
+.lb-leave-active { transition: opacity .21s var(--ease); pointer-events: none; }
 .lb-enter-from, .lb-leave-to { opacity: 0; }
-.lb-enter-from .lb-frame { transform: scale(.96) translateY(8px); opacity: 0; }
-.lb-leave-to .lb-frame { transform: scale(.98) translateY(6px); opacity: 0; }
+.lb-enter-active :is(.lb-toolbar, .lb-caption) { transition: opacity .18s .09s var(--ease); }
+.lb-enter-from :is(.lb-toolbar, .lb-caption) { opacity: 0; }
 
 /* 模态弹窗：遮罩淡入 + 面板上浮落位，关闭更快收 */
 .modal-enter-active, .modal-leave-active { transition: opacity .2s var(--ease); }
@@ -719,5 +723,8 @@ body {
 .modal-leave-to .modal-panel { transform: translateY(6px) scale(.98); opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  * {
+    transition-duration: .01ms !important; animation-duration: .01ms !important;
+    transition-delay: 0s !important; animation-delay: 0s !important;
+  }
 }

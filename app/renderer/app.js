@@ -1,4 +1,4 @@
-const { createApp, ref, reactive, computed, onMounted, defineComponent, watch } = Vue;
+const { createApp, ref, reactive, computed, onMounted, onUnmounted, defineComponent, watch } = Vue;
 
 /* ---------- 描边图标（内联 SVG，无 emoji） ---------- */
 const ICONS = {
@@ -21,10 +21,19 @@ const ModCard = defineComponent({
       try { this.previewUrl = await window.api.readImage(this.mod.preview); } catch {}
     }
   },
+  methods: {
+    zoom(event) {
+      this.$emit('zoom', {
+        url: this.previewUrl,
+        source: this.$el.querySelector('.preview img'),
+        trigger: event.currentTarget,
+      });
+    },
+  },
   template: `
     <div class="card" :class="{installed: installed}">
       <i class="cn"></i><i class="cn"></i><i class="cn"></i><i class="cn"></i>
-      <div class="preview" @click="$emit('zoom')" title="点击查看大图">
+      <div class="preview" @click="zoom" title="点击查看大图">
         <img v-if="previewUrl" :src="previewUrl" />
         <span v-else class="ph">无图<i>NO PREVIEW</i></span>
       </div>
@@ -41,7 +50,7 @@ const ModCard = defineComponent({
           <button class="obtn obtn-gold" v-else @click="$emit('install')">启用</button>
           <button class="obtn obtn-danger" @click="$emit('del')">删除</button>
           <button class="obtn" title="设为预览图" @click="$emit('preview')">设图</button>
-          <button class="obtn" title="查看大图" @click="$emit('zoom')">放大</button>
+          <button class="obtn" title="查看大图" @click="zoom">放大</button>
         </div>
         <div class="meta"><i></i>{{ mod.sizeMB }} MB<span v-if="installed" class="badge-installed"><s></s>生效中</span></div>
       </div>
@@ -106,13 +115,76 @@ const app = createApp({
       await refresh();
     }
     watch(otherOn, (on) => { if (!on && filter.value === '其他') filter.value = '全部'; });
-    const zoomMod = ref(null);       // 大图预览的 mod
-    const zoomUrl = ref(null);
-    async function openZoom(mod) {
+    const zoomMod = ref(null);
+    const zoomImage = ref(null);
+    const zoomUrl = computed(() => zoomImage.value?.src);
+    const zoomWidth = computed(() => zoomImage.value?.naturalWidth);
+    const zoomHeight = computed(() => zoomImage.value?.naturalHeight);
+    let zoomRequest = 0;
+    let zoomSource = null;
+    let zoomTrigger = null;
+    let zoomMotion = null;
+    async function openZoom(mod, { url, source, trigger } = {}) {
+      const request = ++zoomRequest;
+      const preview = url || (mod.preview && await window.api.readImage(mod.preview).catch(() => null));
+      let image = null;
+      if (preview) {
+        image = new Image();
+        image.src = preview;
+        try { await image.decode(); } catch { image = null; }
+      }
+      if (request !== zoomRequest) return;
+      zoomSource = source;
+      zoomTrigger = trigger;
+      zoomImage.value = image;
       zoomMod.value = mod;
-      zoomUrl.value = mod.preview ? await window.api.readImage(mod.preview).catch(() => null) : null;
     }
-    function closeZoom() { zoomMod.value = null; zoomUrl.value = null; }
+    function closeZoom() {
+      zoomRequest++;
+      zoomMod.value = null;
+      zoomImage.value = null;
+    }
+    function animateZoom(el, entering) {
+      const frame = el.querySelector('.lb-frame');
+      const previousTransform = !entering && zoomMotion?.playState === 'running'
+        ? getComputedStyle(frame).transform : 'none';
+      zoomMotion?.cancel();
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      let origin = 'translateY(12px) scale(.94)';
+      if (zoomSource?.isConnected) {
+        const from = zoomSource.getBoundingClientRect();
+        const to = frame.getBoundingClientRect();
+        if (from.width && from.height && to.width && to.height &&
+            from.bottom > 0 && from.top < innerHeight) {
+          const x = from.left + (from.width - to.width) / 2 - to.left;
+          const y = from.top + (from.height - to.height) / 2 - to.top;
+          const scale = Math.min(from.width / to.width, from.height / to.height);
+          origin = `translate(${x}px, ${y}px) scale(${scale})`;
+        }
+      }
+      zoomMotion = frame.animate(
+        entering ? [{ transform: origin }, { transform: 'none' }]
+          : [{ transform: previousTransform }, { transform: origin }],
+        { duration: entering ? 320 : 210, easing: 'cubic-bezier(.32,.72,.24,1)', fill: 'both' },
+      );
+    }
+    function enterZoom(el) {
+      el.querySelector('.lb-close').focus({ preventScroll: true });
+      animateZoom(el, true);
+    }
+    function leaveZoom(el) { animateZoom(el, false); }
+    function afterZoom(el) {
+      if (zoomMod.value) return;
+      if (zoomMotion?.effect?.target === el.querySelector('.lb-frame')) zoomMotion.cancel();
+      zoomTrigger?.focus({ preventScroll: true });
+      zoomSource = zoomTrigger = zoomMotion = null;
+    }
+    function onZoomKey(event) {
+      if (event.key === 'Escape') closeZoom();
+    }
+    watch(tab, closeZoom);
+    onMounted(() => window.addEventListener('keydown', onZoomKey));
+    onUnmounted(() => window.removeEventListener('keydown', onZoomKey));
     function filteredLibrary(k) {
       const list = libraryList(k);
       // 「全部」只看服装+武器，功能性 MOD 归「其他」单独看，避免混进默认列表
@@ -269,7 +341,7 @@ const app = createApp({
       cfg, scanData, tab, loading, toast, gameKeys, filter, filterIndex, filteredLibrary,
       otherOn, filterTabs, libraryList, installedList,
       totalLibrary, totalInstalled,
-      zoomMod, zoomUrl, openZoom, closeZoom,
+      zoomMod, zoomUrl, zoomWidth, zoomHeight, openZoom, closeZoom, enterZoom, leaveZoom, afterZoom,
       tabIcon, countInstalled, refresh,
       install, uninstall, uninstallAll, del, setPreview, resign, launch,
       importOpen, importBusy, importResult, openImport, runImport,
